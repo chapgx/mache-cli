@@ -17,13 +17,15 @@ var DownloadCmd = &rhombifer.Command{
 	Name:      "download",
 	ShortDesc: "Download assets from remote server",
 	Run: func(args ...string) error {
-
 		destflag, e := rhombifer.FindFlag("dest")
 		if destflag == nil {
 			return e
 		}
 
-		dest := destflag.Values[0]
+		dest, e := destflag.GetSingleValue()
+		if e != nil {
+			return e
+		}
 
 		destination, e := filepath.Abs(dest)
 		if e != nil {
@@ -53,7 +55,10 @@ var DownloadCmd = &rhombifer.Command{
 
 		var base string
 		if baseflag != nil {
-			base = baseflag.Values[0]
+			base, e = baseflag.GetSingleValue()
+			if e != nil {
+				return e
+			}
 		}
 
 		var assets []string

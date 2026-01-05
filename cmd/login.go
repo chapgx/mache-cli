@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"time"
 
+	. "github.com/chapgx/assert/v2"
 	"github.com/racg0092/rhombifer"
 	"github.com/racg0092/rhombifer/pkg/models"
 )
@@ -26,7 +27,6 @@ var LoginCmd = &rhombifer.Command{
 	Name:      "login",
 	ShortDesc: "Authenticate with the mache server",
 	Run: func(args ...string) error {
-
 		uflag, _ := rhombifer.FindFlag("user")
 		upass, _ := rhombifer.FindFlag("pass")
 
@@ -34,8 +34,8 @@ var LoginCmd = &rhombifer.Command{
 			return fmt.Errorf("username or/and password missing")
 		}
 
-		user := uflag.Values[0]
-		pass := upass.Values[0]
+		user := Must(uflag.GetSingleValue())
+		pass := Must(upass.GetSingleValue())
 
 		if user == "" || pass == "" {
 			return fmt.Errorf("username and/or password is nil")

@@ -3,5 +3,5 @@ build_dir = ./bin
 
 .PHONY: build
 build:
-	@mkdir -p ${build_dir}
-	@echo "build command"
+	@wsl mkdir -p ${build_dir}
+	@go build -o ${build_dir}/mache.exe .
