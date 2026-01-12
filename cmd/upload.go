@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
 	"io"
 	"mime/multipart"
@@ -11,6 +10,7 @@ import (
 	"path/filepath"
 	"sync"
 
+	"g0.codeh.io/chapgx/mache-cli/mache"
 	"github.com/racg0092/rhombifer"
 	"github.com/racg0092/rhombifer/pkg/models"
 )
@@ -32,25 +32,20 @@ var UploadCmd = &rhombifer.Command{
 			return e
 		}
 
-		home := filepath.Join(os.Getenv("HOME"), ".cache", "mache")
-		rtoken, e := os.ReadFile(filepath.Join(home, "auth"))
+		cfg, e := mache.GetConfig()
 		if e != nil {
 			return e
 		}
 
-		rcookie, e := os.ReadFile(filepath.Join(home, "cookie.json"))
-		if e != nil {
-			return e
+		cookie := cfg.Credential.Cookie
+		if cookie.IsNil() {
+			return fmt.Errorf("cookie is not set")
 		}
 
-		var cookie Cookie
-		e = json.Unmarshal(rcookie, &cookie)
-		if e != nil {
-			return e
-		}
+		//INFO: access could be on keyring or config file depending on configuration. This could panic i keyring fails
+		token := mache.GetAccessToken()
 
-		token := string(rtoken)
-
+		//INFO: read source directory to upload
 		entries, e := os.ReadDir(source)
 		if e != nil {
 			return e
@@ -58,11 +53,12 @@ var UploadCmd = &rhombifer.Command{
 
 		var wg sync.WaitGroup
 		for _, entry := range entries {
+
 			if entry.IsDir() {
 				continue
 			}
 
-			req, e := http.NewRequest("POST", "https://mache.cgrichard.dev/src", nil)
+			req, e := http.NewRequest("POST", fmt.Sprintf("https://%s/src", cfg.Server), nil)
 			if e != nil {
 				return e
 			}
@@ -94,6 +90,8 @@ var upload_source = &models.Flag{
 }
 
 func upload(r *http.Request, filep string, wg *sync.WaitGroup) {
+	//TODO(Richard) A: upload recover on login failure. I need some sort fo share context to
+
 	defer wg.Done()
 
 	file, e := os.Open(filep)
@@ -135,6 +133,10 @@ func upload(r *http.Request, filep string, wg *sync.WaitGroup) {
 	}
 
 	if resp.StatusCode != http.StatusOK {
+		//TODO(Richard) A.1: read the status and react accordingly
+		// ACCESS_EXP
+		// NOTAUTH HEADER RECV
+		// NOTAUTH
 		fmt.Println("error uploading file", resp.Status, filep)
 		fmt.Println(string(rbody))
 		return

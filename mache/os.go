@@ -2,6 +2,7 @@ package mache
 
 import (
 	"errors"
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
@@ -53,6 +54,12 @@ func InitConfigDir(location string) error {
 		if e != nil {
 			return e
 		}
+
+		cfg = new_default_config()
+		e = cfg.Write()
+		if e != nil {
+			return e
+		}
 		return nil
 	}
 
@@ -63,9 +70,14 @@ func InitConfigDir(location string) error {
 	return nil
 }
 
-var ErrConfigNotInitialized = errors.New("no configuration set")
+var ErrConfigNotFound = errors.New("no configuration was found")
 
+// GetConfig returns the configuration for the mache client if one does not exist it initializes it
 func GetConfig() (*Config, error) {
+	if cfg != nil {
+		return cfg, nil
+	}
+
 	dir := GetConfigDir()
 	configfile := filepath.Join(dir, "config.yaml")
 	b, e := os.ReadFile(configfile)
@@ -73,7 +85,8 @@ func GetConfig() (*Config, error) {
 		if e := InitConfigDir(dir); e != nil {
 			return nil, e
 		}
-		return nil, ErrConfigNotInitialized
+		fmt.Println("No configuation found. A new one was initialized for you.")
+		return cfg, nil
 	}
 
 	var c Config
@@ -85,4 +98,18 @@ func GetConfig() (*Config, error) {
 	cfg = &c
 
 	return cfg, e
+}
+
+func GetUser() string {
+	var user string
+	switch runtime.GOOS {
+	case "windows":
+		user = os.Getenv("USERNAME")
+	case "linux", "darwin":
+		user = os.Getenv("USER")
+	default:
+		log.Fatalf("OS %s is not supported", runtime.GOOS)
+	}
+
+	return user
 }

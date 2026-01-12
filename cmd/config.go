@@ -1,15 +1,10 @@
 package cmd
 
 import (
-	"fmt"
-	"os"
-
 	"g0.codeh.io/chapgx/mache-cli/mache"
-	"github.com/alecthomas/chroma/quick"
 	. "github.com/chapgx/assert/v2"
 	"github.com/racg0092/rhombifer"
 	"github.com/racg0092/rhombifer/pkg/models"
-	"gopkg.in/yaml.v3"
 )
 
 var ConfigCmd = &rhombifer.Command{
@@ -17,29 +12,30 @@ var ConfigCmd = &rhombifer.Command{
 	ShortDesc: "sets configuration",
 	Run: func(args ...string) error {
 		cfg, e := mache.GetConfig()
-		if e == mache.ErrConfigNotInitialized {
-			fmt.Println("configuration not initialized")
-			return nil
-		}
-
 		if e != nil {
 			return e
 		}
 
-		b, e := yaml.Marshal(&cfg)
-		if e != nil {
+		get_flag, _ := rhombifer.FindFlag("get")
+		if get_flag != nil {
+			val, e := get_flag.GetSingleValue()
+			if e != nil {
+				return e
+			}
+
+			e = cfg.PrintProp(val)
 			return e
 		}
 
-		fmt.Println("")
-		e = quick.Highlight(os.Stdout, string(b), "yaml", "terminal16m", "monokai")
-		if e != nil {
-			return e
-		}
-		fmt.Println("")
+		e = cfg.Print()
 
-		return nil
+		return e
 	},
+}
+
+var config_cmdflag_get = &models.Flag{
+	Name:  "get",
+	Short: "get a specific configuration item",
 }
 
 var SubConfigServer = &rhombifer.Command{
@@ -50,17 +46,12 @@ var SubConfigServer = &rhombifer.Command{
 
 		if e == rhombifer.ErroFoundFlagsIsNil {
 			cfg, e := mache.GetConfig()
-			if e == mache.ErrConfigNotInitialized {
-				fmt.Println("configuration not set")
-				return nil
-			}
-
 			if e != nil {
 				return e
 			}
 
-			fmt.Println("sever:", cfg.Server)
-			return nil
+			e = cfg.PrintProp("server")
+			return e
 		}
 
 		if e != nil {
@@ -73,6 +64,7 @@ var SubConfigServer = &rhombifer.Command{
 		}
 
 		host := Must(hostf.GetSingleValue())
+		//TODO: validate user input
 
 		return mache.ConfigSetServer(host)
 	},
@@ -88,6 +80,7 @@ func init() {
 
 	SubConfigServer.AddFlags(sub_config_server_flag)
 	ConfigCmd.AddSubs(SubConfigServer)
+	ConfigCmd.AddFlags(config_cmdflag_get)
 
 	r.AddSub(ConfigCmd)
 }
