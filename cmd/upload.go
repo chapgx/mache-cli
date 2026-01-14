@@ -8,9 +8,11 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 
 	"g0.codeh.io/chapgx/mache-cli/mache"
+	. "github.com/chapgx/assert/v2"
 	"github.com/racg0092/rhombifer"
 	"github.com/racg0092/rhombifer/pkg/models"
 )
@@ -39,11 +41,8 @@ var UploadCmd = &rhombifer.Command{
 
 		cookie := cfg.Credential.Cookie
 		if cookie.IsNil() {
-			return fmt.Errorf("cookie is not set")
+			return fmt.Errorf("Error: Missing information. If you have not logged in, try to login to the server")
 		}
-
-		//INFO: access could be on keyring or config file depending on configuration. This could panic i keyring fails
-		token := mache.GetAccessToken()
 
 		//INFO: read source directory to upload
 		entries, e := os.ReadDir(source)
@@ -51,31 +50,18 @@ var UploadCmd = &rhombifer.Command{
 			return e
 		}
 
+		worker := make(chan string, len(entries)+2)
 		var wg sync.WaitGroup
+		go upload(worker, &wg)
 		for _, entry := range entries {
 
 			if entry.IsDir() {
 				continue
 			}
 
-			req, e := http.NewRequest("POST", fmt.Sprintf("https://%s/src", cfg.Server), nil)
-			if e != nil {
-				return e
-			}
-
-			req.Header.Add("Auth", token)
-
-			webcookie := &http.Cookie{
-				Name:     cookie.Name,
-				Value:    cookie.Value,
-				Path:     cookie.Path,
-				HttpOnly: true,
-				Secure:   true,
-			}
-			req.AddCookie(webcookie)
-
+			fpath := filepath.Join(source, entry.Name())
+			worker <- fpath
 			wg.Add(1)
-			go upload(req, filepath.Join(source, entry.Name()), &wg)
 		}
 
 		wg.Wait()
@@ -89,61 +75,95 @@ var upload_source = &models.Flag{
 	Required: true,
 }
 
-func upload(r *http.Request, filep string, wg *sync.WaitGroup) {
-	//TODO(Richard) A: upload recover on login failure. I need some sort fo share context to
+// upload listens to the worker channel for files to upload
+func upload(worker chan string, wg *sync.WaitGroup) {
+	for filep := range worker {
 
-	defer wg.Done()
+		cfg, e := mache.GetConfig()
+		Assert(e == nil, e) //INFO: something is completly wrong if cfg is nil at this point
 
-	file, e := os.Open(filep)
-	if e != nil {
-		fmt.Println(e)
-		return
-	}
-	defer file.Close()
+		r, e := http.NewRequest("POST", fmt.Sprintf("%s/src", cfg.Server), nil)
+		Assert(e == nil, e) //INFO: if wa can't create a request object something is terrible wrong
 
-	body := &bytes.Buffer{}
-	writer := multipart.NewWriter(body)
+		token := mache.GetAccessToken()
+		cookie := cfg.Credential.Cookie
 
-	part, e := writer.CreateFormFile("file", filep)
-	if e != nil {
-		fmt.Println(e)
-		return
-	}
+		r.Header.Add("Auth", token)
 
-	if _, e = io.Copy(part, file); e != nil {
-		fmt.Println(e)
-		return
-	}
-	writer.Close()
+		webcookie := &http.Cookie{
+			Name:     cookie.Name,
+			Value:    cookie.Value,
+			Path:     cookie.Path,
+			HttpOnly: true,
+			Secure:   true,
+		}
+		r.AddCookie(webcookie)
 
-	r.Header.Set("Content-Type", writer.FormDataContentType())
-	r.Body = io.NopCloser(body)
+		file, e := os.Open(filep)
+		if e != nil {
+			fmt.Println(e)
+			return
+		}
+		defer file.Close()
 
-	resp, e := http.DefaultClient.Do(r)
-	if e != nil {
-		fmt.Println(e)
-		return
-	}
-	defer resp.Body.Close()
+		body := &bytes.Buffer{}
+		writer := multipart.NewWriter(body)
 
-	rbody, e := io.ReadAll(resp.Body)
-	if e != nil {
-		fmt.Println(e)
-		return
-	}
+		part, e := writer.CreateFormFile("file", filep)
+		if e != nil {
+			fmt.Println(e)
+			return
+		}
 
-	if resp.StatusCode != http.StatusOK {
-		//TODO(Richard) A.1: read the status and react accordingly
-		// ACCESS_EXP
-		// NOTAUTH HEADER RECV
-		// NOTAUTH
-		fmt.Println("error uploading file", resp.Status, filep)
+		if _, e = io.Copy(part, file); e != nil {
+			fmt.Println(e)
+			return
+		}
+		writer.Close()
+
+		r.Header.Set("Content-Type", writer.FormDataContentType())
+		r.Body = io.NopCloser(body)
+
+		resp, e := http.DefaultClient.Do(r)
+		if e != nil {
+			fmt.Println(e)
+			return
+		}
+		defer resp.Body.Close()
+
+		rbody, e := io.ReadAll(resp.Body)
+		if e != nil {
+			fmt.Println(e)
+			return
+		}
+
+		if resp.StatusCode != http.StatusOK {
+			reply := fmt.Sprint(string(rbody))
+			reply = strings.ReplaceAll(reply, "\n", "")
+			switch reply {
+			case mache.UPLOAD_ACCESS_EXP:
+				if cfg.Credential.Managed == mache.ManagerKeyring {
+					if mache.Relogin() {
+						fmt.Println("re authenticated")
+						fmt.Println("re-sending file", filep)
+						worker <- filep
+						continue
+					}
+				}
+				fmt.Println("acces expired")
+				os.Exit(1)
+			default:
+				fmt.Println("error uploading file", resp.Status, filep)
+				fmt.Printf("%q\n", reply)
+				os.Exit(1)
+			}
+		}
+
+		fmt.Println("uploaded", filep)
 		fmt.Println(string(rbody))
-		return
+		wg.Done()
 	}
 
-	fmt.Println("uploaded", filep)
-	fmt.Println(string(rbody))
 }
 
 func init() {

@@ -3,5 +3,5 @@ build_dir = ./bin
 
 .PHONY: build
 build:
-	@wsl mkdir -p ${build_dir}
-	@go build -o ${build_dir}/mache.exe .
+	@mkdir -p ${build_dir}
+	CGO_ENABLED=0 go build -o ${build_dir}/mache -ldflags="-s -w" .

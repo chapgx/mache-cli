@@ -10,7 +10,7 @@ var VerCmd = &rhombifer.Command{
 	Name:      "version",
 	ShortDesc: "CLI app version",
 	Run: func(args ...string) error {
-		fmt.Println("v0.1.0")
+		fmt.Println("v0.2.0")
 		return nil
 	},
 }

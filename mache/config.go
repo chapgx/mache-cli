@@ -6,13 +6,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/alecthomas/chroma/quick"
 	"gopkg.in/yaml.v3"
 )
 
-const defaultServer = "mache.cgrichard.dev"
+const defaultServer = "https://mache.cgrichard.dev"
 
 type CredentailManagerType int
 
@@ -37,7 +38,7 @@ const (
 
 // Config is the configuration structure for the mache client
 type Config struct {
-	Server     string      `yaml:"server"`     // server hosting mache resources
+	Server     Server      `yaml:"server"`     // server hosting mache resources
 	Credential CredManager `yaml:"credential"` // how to manage your credentials (cache, keyring)
 }
 
@@ -103,6 +104,46 @@ func (c Config) PrintProp(name string) error {
 	return nil
 }
 
+type Server struct {
+	Host   string `yaml:"host"`
+	Port   string `yaml:"port"`
+	Schema string `yaml:"schema"`
+}
+
+func (s Server) String() string {
+	str := fmt.Sprintf("%s://%s", s.Schema, s.Host)
+	if s.Port != "" {
+		str += ":" + s.Port
+	}
+	return str
+}
+
+func ParseServer(server string) (Server, error) {
+	if server == "" {
+		return Server{}, fmt.Errorf("server is nil")
+	}
+	parts := strings.Split(server, ":")
+	schema := parts[0]
+
+	if schema != "http" && schema != "https" {
+		return Server{}, fmt.Errorf("invalid schema provided %s", schema)
+	}
+
+	if strings.Index(parts[1][:2], "//") != 0 {
+		return Server{}, fmt.Errorf("expected to find // found %s", parts[1][:2])
+	}
+
+	parts[1] = parts[1][2:]
+	host := strings.Split(parts[1], "/")[0]
+	s := Server{Host: host, Schema: schema}
+	if len(parts) == 3 {
+		port := strings.Split(parts[2], "/")[0]
+		s.Port = port
+	}
+
+	return s, nil
+}
+
 type CredManager struct {
 	Managed     CredentailManagerType `yaml:"managed"`
 	Initialized bool                  `yaml:"initialized"`
@@ -122,13 +163,22 @@ func ConfigSetServer(host string) error {
 		c = &Config{}
 	}
 
-	c.Server = host
+	server, e := ParseServer(host)
+	if e != nil {
+		return e
+	}
+
+	c.Server = server
 	return c.Write()
 }
 
 // new_default_config returns a default configuration
 func new_default_config() *Config {
-	return &Config{Server: defaultServer, Credential: CredManager{Managed: ManagerKeyring, Initialized: false}}
+	server, e := ParseServer(defaultServer)
+	if e != nil {
+		panic(e)
+	}
+	return &Config{Server: server, Credential: CredManager{Managed: ManagerKeyring, Initialized: false}}
 }
 
 type Cookie struct {

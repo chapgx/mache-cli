@@ -43,7 +43,7 @@ var LoginCmd = &rhombifer.Command{
 			return fmt.Errorf("credential manager already initialized. if you want to overwrite please use --force or -f")
 		}
 
-		resp, e := http.Post(fmt.Sprintf("https://%s/login", cfg.Server), "application/json", rw)
+		resp, e := http.Post(fmt.Sprintf("%s/login", cfg.Server), "application/json", rw)
 		if e != nil {
 			return e
 		}
@@ -89,16 +89,20 @@ var LoginCmd = &rhombifer.Command{
 
 		//INFO: first time accessing keyring or we are overwritting keyring if config is set to use KeyRing
 		if cfg.Credential.Managed == mache.ManagerKeyring {
-			e = mache.SavePasswordToKeyRing(pass, string(token))
-			return e
+			e = mache.SavePasswordToKeyRing(user, pass, string(token))
+			if e != nil {
+				return e
+			}
+			cfg.Credential.Initialized = true
 		}
 
 		if cfg.Credential.Managed == mache.ManagerCache {
 			cfg.Credential.Token = string(token)
-			e = cfg.Write()
-			if e != nil {
-				return e
-			}
+		}
+
+		e = cfg.Write()
+		if e != nil {
+			return e
 		}
 
 		fmt.Println("logged in")

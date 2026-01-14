@@ -48,6 +48,7 @@ func GetConfigDir() string {
 
 // InitConfigDir creates a configuration directory if one does not exist
 func InitConfigDir(location string) error {
+	//BUG: when config file is not there but dir exist this crashes
 	_, e := os.Stat(location)
 	if os.IsNotExist(e) {
 		e = os.MkdirAll(location, os.ModePerm)

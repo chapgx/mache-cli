@@ -42,10 +42,13 @@ var SubConfigServer = &rhombifer.Command{
 	Name:      "server",
 	ShortDesc: "Set server with mache resources",
 	Run: func(args ...string) error {
-		_, e := rhombifer.GetFlags()
+		cfg, e := mache.GetConfig()
+		if e != nil {
+			return e
+		}
 
+		_, e = rhombifer.GetFlags()
 		if e == rhombifer.ErroFoundFlagsIsNil {
-			cfg, e := mache.GetConfig()
 			if e != nil {
 				return e
 			}
