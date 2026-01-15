@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"bytes"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -9,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"g0.codeh.io/chapgx/mache-cli/mache"
 	"github.com/racg0092/rhombifer"
 	"github.com/racg0092/rhombifer/pkg/models"
 )
@@ -32,7 +34,13 @@ var DownloadCmd = &rhombifer.Command{
 			return e
 		}
 
-		resp, e := http.Get("https://mache.cgrichard.dev/src/list")
+		cfg, e := mache.GetConfig()
+		if e != nil {
+			return e
+		}
+
+		listurl := fmt.Sprintf("%s/src/list", cfg.Server)
+		resp, e := http.Get(listurl)
 		if e != nil {
 			return e
 		}
@@ -84,7 +92,7 @@ var DownloadCmd = &rhombifer.Command{
 				continue
 			}
 
-			resp, e := http.Get("https://mache.cgrichard.dev/src/" + item)
+			resp, e := http.Get(fmt.Sprintf("%s/src/", cfg.Server) + item)
 			if e != nil {
 				return e
 			}

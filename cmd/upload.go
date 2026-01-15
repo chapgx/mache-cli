@@ -54,7 +54,8 @@ var UploadCmd = &rhombifer.Command{
 		var wg sync.WaitGroup
 		go upload(worker, &wg)
 		for _, entry := range entries {
-
+			//BUG: upload has bug on windows that the file name end ups
+			// being the entire path
 			if entry.IsDir() {
 				continue
 			}
@@ -109,7 +110,7 @@ func upload(worker chan string, wg *sync.WaitGroup) {
 		body := &bytes.Buffer{}
 		writer := multipart.NewWriter(body)
 
-		part, e := writer.CreateFormFile("file", filep)
+		part, e := writer.CreateFormFile("file", filepath.Base(filep))
 		if e != nil {
 			fmt.Println(e)
 			return
