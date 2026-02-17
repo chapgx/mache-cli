@@ -15,6 +15,7 @@ import (
 	"github.com/racg0092/rhombifer/pkg/models"
 )
 
+// TODO: make sure that when downloading the current existsing files are over written
 var DownloadCmd = &rhombifer.Command{
 	Name:      "download",
 	ShortDesc: "Download assets from remote server",
