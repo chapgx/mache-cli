@@ -38,7 +38,9 @@ var LoginCmd = &rhombifer.Command{
 			return e
 		}
 
-		if cfg.Credential.Managed == mache.ManagerKeyring && cfg.Credential.Initialized {
+		forceflag, _ := rhombifer.FindFlag("f", "force")
+
+		if cfg.Credential.Managed == mache.ManagerKeyring && cfg.Credential.Initialized && forceflag == nil {
 			//TODO: i have to add the --forece/-f flag logic
 			return fmt.Errorf("credential manager already initialized. if you want to overwrite please use --force or -f")
 		}
@@ -122,10 +124,16 @@ var login_password = &models.Flag{
 	Required: true,
 }
 
+var login_force = &models.Flag{
+	Name:        "force",
+	ShortFormat: "f",
+	Short:       "forces a re-authentication",
+}
+
 func init() {
 	root := rhombifer.Root()
 
-	LoginCmd.AddFlags(login_password, loging_username)
+	LoginCmd.AddFlags(login_password, loging_username, login_force)
 
 	root.AddSub(LoginCmd)
 }

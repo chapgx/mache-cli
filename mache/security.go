@@ -116,6 +116,7 @@ func relogin(cfg *Config) error {
 	if cookie.Name == "" {
 		return fmt.Errorf("could not find cookie sent from the server")
 	}
+
 	cfg.Credential.Cookie = cookie
 	e = cfg.Write()
 	if e != nil {
